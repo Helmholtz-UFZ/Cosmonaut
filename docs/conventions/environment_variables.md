@@ -94,10 +94,10 @@ How env vars reach containers (see `docker-compose.yml`):
 
 - `deployment/ufz/prod/values.yaml` injects env vars via `environmentVariables`
   on both frontend and worker pods.
-- Secrets (`EMAIL_PASSWORD`, `OBJECT_STORAGE_SECRET_KEY`, `POSTGRES_PASSWORD`, `REDIS_PASSWORD`)
+- Secrets (`EMAIL_PASSWORD`, `OBJECT_STORAGE_SECRET_KEY`, `POSTGRES_PASSWORD`)
   are pulled from the K8s Secret `app.secrets` using `secretKeyRef`.
-- The Secret is sealed with Bitnami SealedSecrets
-  (`deployment/ufz/prod/app.sealedsecret.yaml`).
+- The Secret is **not** in the repo; it is managed in the cluster (namespace
+  `met-wg7-cosmonaut`).
 - Non-secret vars are baked into `env_prod` at image build time (see Docker
   section above).
 
@@ -108,8 +108,7 @@ How env vars reach containers (see `docker-compose.yml`):
 - `env_dev_prod_priv` contains **real staging credentials** — **DO NOT** commit,
   share, or log this file.
 - The file is listed in `.gitignore`.
-- For production: secrets are managed via SealedSecrets, never stored in plain
-  text.
+- For production: secrets are managed in the cluster, never stored in the repo.
 - `object_storage_manager.py` masks `OBJECT_STORAGE_SECRET_KEY` with `"****"` in
   all subprocess output and error logs.
 
@@ -168,8 +167,8 @@ How it works:
    `env_prod`, `env_test`, `env_test_local`).
 2. Add it to the `env_vars` list in `cosmonaut_app/config.py`.
 3. Add a `getenv()` call and module-level constant in `config.py`.
-4. If it is a secret in production, add it to `values.yaml` and
-   `app.sealedsecret.yaml`.
+4. If it is a secret in production, reference it in `values.yaml` and have the
+   key added to `app.secrets` in the cluster first, otherwise the pods do not start.
 5. If `env_prod` will not have the value at build time, add a placeholder line
    to `additional_lines_map` in `test/test_env.py`.
 6. Run `./run_pytest.sh` — `test_env.py` will catch any missing vars.
